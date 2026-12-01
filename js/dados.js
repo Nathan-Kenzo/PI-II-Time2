@@ -44,7 +44,8 @@ const PERFIS = {
  * Usuário autenticado: o que a tela de login gravou no localStorage, no formato
  * { id, nome, email, perfil, projetos }. Os projetos são os ids vinculados ao
  * usuário no banco (o Administrador recebe a lista vazia, porque vê todos).
- * Sem login, volta para a tela de login e devolve null.
+ * Sem login (ou com um valor que não é um usuário de verdade), apaga o que
+ * estiver guardado, volta para a tela de login e devolve null.
  */
 function usuarioLogado() {
   let usuario = null;
@@ -53,13 +54,38 @@ function usuarioLogado() {
   } catch (erro) {
     usuario = null;
   }
-  if (!usuario) {
-    window.location.href = 'login.html';
+
+  const perfilValido = !!usuario && Object.values(PERFIS).indexOf(usuario.perfil) >= 0;
+  if (!usuario || typeof usuario.id !== 'number' || !usuario.nome || !perfilValido) {
+    localStorage.removeItem('usuario');
+    // replace: a tela interna não fica no histórico, então "Voltar" não a reabre
+    window.location.replace('login.html');
     return null;
   }
   usuario.projetos = usuario.projetos || [];
   return usuario;
 }
+
+/*
+ * Guarda de login das telas internas. Este arquivo é carregado no <head> do
+ * dashboard, da listagem e da demanda, antes do corpo da página: sem usuário
+ * válido, a página fica escondida e o navegador vai direto para o login, sem
+ * chegar a mostrar menu, cards ou formulários.
+ */
+if (!usuarioLogado()) {
+  document.documentElement.style.display = 'none';
+}
+
+/*
+ * Depois de "Sair", o botão Voltar do navegador pode mostrar a página guardada
+ * em cache sem rodar os scripts de novo. O evento pageshow confere o login
+ * outra vez nesse caso.
+ */
+window.addEventListener('pageshow', function (evento) {
+  if (evento.persisted && !usuarioLogado()) {
+    document.documentElement.style.display = 'none';
+  }
+});
 
 
 /* ==========================================================================
